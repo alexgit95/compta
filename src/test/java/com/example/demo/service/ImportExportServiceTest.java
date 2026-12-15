@@ -499,4 +499,26 @@ class ImportExportServiceTest {
                 .filter(c -> "Prêt conso".equals(c.getLabel())).findFirst().orElseThrow();
         assertNull(unlinkedCredit.getProperty());
     }
+
+    @Test
+    void importExportPreservesShoppingCountSettingsRoundTrip() {
+        categoryRepository.deleteAll();
+        expenseRepository.deleteAll();
+        savingsEntryRepository.deleteAll();
+        savingsAccountRepository.deleteAll();
+        savingsAccountTypeRepository.deleteAll();
+        creditRepository.deleteAll();
+        propertyRepository.deleteAll();
+        userRepository.deleteAll();
+        appSettingRepository.deleteAll();
+
+        AppSettingService settings = new AppSettingService(appSettingRepository);
+        settings.saveShoppingCount(4, java.time.YearMonth.of(2026, 12));
+
+        ImportExportService svc = makeService();
+        ExportDto exported = svc.export();
+        svc.importData(exported);
+
+        assertEquals(4, settings.getShoppingCount(java.time.YearMonth.of(2026, 12)).orElseThrow());
+    }
 }

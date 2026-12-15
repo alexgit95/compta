@@ -7,8 +7,15 @@ et ce projet adhère au [Versionnement Sémantique](https://semver.org/lang/fr/)
 
 ## [Non publié]
 
+### Ajouté
+
+- **Budget – Cases à cocher** : chaque dépense récurrente a une case « débitée » (cochée par défaut si son jour est `<=` aujourd'hui). Décocher une dépense la réintègre dans le restant à dépenser, le solde de fin de mois et le graphique, sans rechargement ni stockage (simulation réinitialisée au rechargement, tous profils).
+- **Budget – Courses restantes** : champ en haut de page pour saisir le nombre de courses restantes du mois (persisté via `AppSetting`, ignoré au changement de mois au profit du calcul par fréquence). Budget courses = nombre × montant unitaire.
+- Tests `BudgetServiceTest` et `AppSettingServiceTest`.
+
 ### Corrigé
 
+- **Budget – Dépenses du jour** : les dépenses du jour étaient encore déduites de la projection et du solde par défaut alors qu'elles apparaissaient comme déjà comptées. Règle unique `<= aujourd'hui` = déjà comptée (`BudgetService.projectBalance`, solde par défaut du `BudgetController`).
 - Le test de date estimée d'atteinte d'un objectif utilise désormais sa date de référence du 16 avril 2026 au lieu de dépendre de la date du système.
 
 ## [0.8.2]

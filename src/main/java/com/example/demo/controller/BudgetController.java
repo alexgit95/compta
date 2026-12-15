@@ -17,6 +17,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.*;
 
 @Controller
@@ -33,9 +34,9 @@ public class BudgetController {
     public String budget(@RequestParam(required = false) BigDecimal balance, Model model) {
         LocalDate today = LocalDate.now();
         if (balance == null) {
-            // Default: sum of all expenses scheduled from today to end of month + 700€
+            // Default: expenses still to come (after today) + 700€ margin
             BigDecimal upcomingExpenses = budgetService.findAllExpenses().stream()
-                    .filter(e -> e.getDayOfMonth() >= today.getDayOfMonth())
+                    .filter(e -> e.getDayOfMonth() > today.getDayOfMonth())
                     .map(e -> e.getAmount())
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             balance = upcomingExpenses.add(new BigDecimal("700"));
@@ -57,8 +58,9 @@ public class BudgetController {
         
         if (!shoppingList.isEmpty()) {
             com.example.demo.model.ShoppingSettings shopping = shoppingList.get(0);
-            remainingShoppingBudget = shoppingService.getRemainingShoppingBudgetThisMonth(shopping, today);
-            remainingShoppingTrips = shoppingService.getRemainingShoppingTripsThisMonth(shopping, today);
+            int defaultTrips = shoppingService.getRemainingShoppingTripsThisMonth(shopping, today);
+            remainingShoppingTrips = appSettingService.getShoppingCount(YearMonth.from(today)).orElse(defaultTrips);
+            remainingShoppingBudget = shopping.getAmount().multiply(BigDecimal.valueOf(remainingShoppingTrips));
             nextShoppingDate = shoppingService.getNextShoppingDate(shopping);
             
             model.addAttribute("hasShoppingConfig", true);
@@ -87,6 +89,16 @@ public class BudgetController {
         model.addAttribute("endOfMonth", today.withDayOfMonth(today.lengthOfMonth()));
         model.addAttribute("today", today);
         model.addAttribute("expenses", budgetService.findAllExpenses());
+        List<Map<String, Object>> expensesData = new ArrayList<>();
+        for (RecurringExpense e : budgetService.findAllExpenses()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", e.getId());
+            m.put("day", e.getDayOfMonth());
+            m.put("amount", e.getAmount());
+            expensesData.add(m);
+        }
+        model.addAttribute("expensesData", expensesData);
+        model.addAttribute("todayDay", today.getDayOfMonth());
 
         // --- Sankey data ---
         BigDecimal salary = appSettingService.getNumeric(AppSettingService.KEY_BUDGET_SALARY, BigDecimal.ZERO);
@@ -130,6 +142,18 @@ public class BudgetController {
         model.addAttribute("sankeySalary", salary);
         model.addAttribute("sankeyCourses", courses);
         return "budget";
+    }
+
+    @PostMapping("/shopping-count")
+    @PreAuthorize("hasAnyRole('ADMIN','EDITOR')")
+    public String saveShoppingCount(@RequestParam int count, RedirectAttributes ra) {
+        if (count < 0 || count > 31) {
+            ra.addFlashAttribute("error", "Nombre de courses invalide.");
+            return "redirect:/budget";
+        }
+        appSettingService.saveShoppingCount(count, YearMonth.now());
+        ra.addFlashAttribute("success", "Courses restantes enregistrées.");
+        return "redirect:/budget";
     }
 
     @GetMapping("/expenses/new")

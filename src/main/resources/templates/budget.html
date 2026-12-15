@@ -27,6 +27,18 @@
         </div>
     </div>
 
+    <!-- Courses restantes -->
+    <form th:if="${hasShoppingConfig}" th:action="@{/budget/shopping-count}" method="post" class="form-inline"
+          style="margin-bottom:1rem;">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+        <div class="form-group">
+            <label for="shoppingCount">🛒 Courses restantes ce mois</label>
+            <input type="number" min="0" max="31" step="1" id="shoppingCount" name="count" class="form-control"
+                   style="width:100px;" th:value="${remainingShoppingTrips}"/>
+        </div>
+        <button class="btn btn-primary" sec:authorize="hasAnyRole('ADMIN','EDITOR')">Enregistrer</button>
+    </form>
+
     <!-- Summary cards -->
     <div class="grid-3">
         <div class="card">
@@ -36,17 +48,17 @@
         </div>
         <div class="card">
             <div class="card-title">Dépenses restantes ce mois</div>
-            <div class="summary-amount amount-negative"
+            <div id="totalMonthExpenses" class="summary-amount amount-negative"
                  th:text="${#numbers.formatDecimal(totalMonthExpenses, 1, 2) + ' €'}">
             </div>
             <div style="margin-top:0.75rem; font-size:0.85rem; color:#666;">
-                <div>💰 Récurrentes: <span th:text="${#numbers.formatDecimal(totalRecurringExpenses, 1, 2) + ' €'}"></span></div>
-                <div th:if="${hasShoppingConfig}">🛒 Courses: <span th:text="${#numbers.formatDecimal(remainingShoppingBudget, 1, 2) + ' €'}"></span></div>
+                <div>💰 Récurrentes: <span id="totalRecurring" th:text="${#numbers.formatDecimal(totalRecurringExpenses, 1, 2) + ' €'}"></span></div>
+                <div th:if="${hasShoppingConfig}">🛒 Courses: <span id="totalShopping" th:text="${#numbers.formatDecimal(remainingShoppingBudget, 1, 2) + ' €'}"></span></div>
             </div>
         </div>
         <div class="card">
             <div class="card-title">Solde fin de mois (estimé)</div>
-            <div th:class="${'summary-amount' + (endOfMonthBalance.signum() < 0 ? ' amount-negative' : '')}"
+            <div id="endOfMonthBalance" th:class="${'summary-amount' + (endOfMonthBalance.signum() < 0 ? ' amount-negative' : '')}"
                  th:text="${#numbers.formatDecimal(endOfMonthBalance, 1, 2) + ' €'}">
             </div>
         </div>
@@ -72,12 +84,13 @@
                th:href="@{/budget/expenses/new}" class="btn btn-primary btn-sm">+ Nouvelle dépense</a>
         </div>
         <div class="text-muted recurring-expense-legend" style="margin-bottom:.75rem;">
-            Grisé barré = déjà pris en compte (date passée) · Rouge = encore à déduire dans la projection
+            Case cochée = déjà débitée (grisé barré) · Décochée = encore à déduire (rouge). Simulation non enregistrée.
         </div>
         <div class="table-wrap">
             <table>
                 <thead>
                 <tr>
+                    <th>Débitée</th>
                     <th>Icône</th>
                     <th>Catégorie</th>
                     <th>Libellé</th>
@@ -88,10 +101,14 @@
                 </thead>
                 <tbody>
                 <tr th:if="${#lists.isEmpty(expenses)}">
-                    <td colspan="6" style="text-align:center;" class="text-muted">Aucune dépense configurée.</td>
+                    <td colspan="7" style="text-align:center;" class="text-muted">Aucune dépense configurée.</td>
                 </tr>
                 <tr th:each="exp : ${expenses}"
                     th:classappend="${exp.dayOfMonth <= today.dayOfMonth} ? ' recurring-expense-accounted-row' : ''">
+                    <td>
+                        <input type="checkbox" class="expense-check" th:attr="data-id=${exp.id}"
+                               th:checked="${exp.dayOfMonth <= today.dayOfMonth}" title="Dépense déjà débitée"/>
+                    </td>
                     <td>
                         <span class="icon-preview"
                               th:text="${exp.category != null ? exp.category.icon : ''}"></span>
@@ -124,10 +141,10 @@
     <div class="grid-2" th:if="${hasShoppingConfig}">
         <div class="card">
             <div class="card-title">🛒 Courses restantes ce mois</div>
-            <div class="summary-amount amount-warning"
+            <div id="shoppingBudgetCard" class="summary-amount amount-warning"
                  th:text="${#numbers.formatDecimal(remainingShoppingBudget, 1, 2) + ' €'}">
             </div>
-            <div class="text-muted" th:text="|${remainingShoppingTrips} course(s) restante(s)|" style="margin-top:.5rem;"></div>
+            <div id="shoppingTripsLabel" class="text-muted" th:text="|${remainingShoppingTrips} course(s) restante(s)|" style="margin-top:.5rem;"></div>
         </div>
         <div class="card">
             <div class="card-title">📅 Prochaine course prévue</div>
@@ -216,6 +233,71 @@ const makeBudgetConfig = (enableZoom) => ({
 });
 new Chart(document.getElementById('budgetChart'), makeBudgetConfig(false));
 fsChartBuilders['budgetChart'] = canvas => new Chart(canvas, makeBudgetConfig(true));
+
+// --- Simulation des dépenses cochées/décochées (non persistée) ---
+const budgetChart = Chart.getChart('budgetChart');
+const expensesData = /*[[${expensesData}]]*/ [];
+const todayDay = /*[[${todayDay}]]*/ 1;
+const baseBalance = Number(/*[[${currentBalance}]]*/ 0);
+const shoppingUnit = Number(/*[[${shoppingAmount}]]*/ 0);
+const fmtEur = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' \u20ac';
+
+function recomputeBudget() {
+    const dayOf = l => parseInt(l.slice(8, 10), 10);
+    const unchecked = new Set();
+    document.querySelectorAll('.expense-check').forEach(cb => {
+        const tr = cb.closest('tr');
+        const td = tr.querySelector('.recurring-expense-amount');
+        const status = td.querySelector('.recurring-expense-status');
+        tr.classList.toggle('recurring-expense-accounted-row', cb.checked);
+        td.classList.toggle('recurring-expense-amount-accounted', cb.checked);
+        td.classList.toggle('recurring-expense-amount-upcoming', !cb.checked);
+        if (status) status.style.display = cb.checked ? '' : 'none';
+        if (!cb.checked) unchecked.add(Number(cb.dataset.id));
+    });
+
+    const deductions = labels.map(() => 0);
+    let recurring = 0;
+    expensesData.forEach(e => {
+        if (!unchecked.has(e.id)) return;
+        const idx = e.day <= todayDay ? 0 : labels.findIndex(l => dayOf(l) === e.day);
+        if (idx < 0) return;
+        deductions[idx] += Number(e.amount);
+        recurring += Number(e.amount);
+    });
+
+    let running = baseBalance;
+    values.length = 0;
+    deductions.forEach(d => { running -= d; values.push(running); });
+
+    const countInput = document.getElementById('shoppingCount');
+    const trips = countInput ? Math.max(0, parseInt(countInput.value, 10) || 0) : 0;
+    const shopping = shoppingUnit * trips;
+    const total = recurring + shopping;
+    const end = baseBalance - total;
+
+    document.getElementById('totalRecurring').textContent = fmtEur(recurring);
+    document.getElementById('totalMonthExpenses').textContent = fmtEur(total);
+    const endEl = document.getElementById('endOfMonthBalance');
+    endEl.textContent = fmtEur(end);
+    endEl.classList.toggle('amount-negative', end < 0);
+    const shopEl = document.getElementById('totalShopping');
+    if (shopEl) shopEl.textContent = fmtEur(shopping);
+    const cardEl = document.getElementById('shoppingBudgetCard');
+    if (cardEl) cardEl.textContent = fmtEur(shopping);
+    const tripsEl = document.getElementById('shoppingTripsLabel');
+    if (tripsEl) tripsEl.textContent = trips + ' course(s) restante(s)';
+
+    const ds = budgetChart.data.datasets[0];
+    ds.data = values.slice();
+    ds.pointBackgroundColor = values.map(v => v < 0 ? '#e74c3c' : '#4f6ef7');
+    budgetChart.options.scales.y.min = Math.min(0, ...values);
+    budgetChart.update();
+}
+
+document.querySelectorAll('.expense-check').forEach(cb => cb.addEventListener('change', recomputeBudget));
+const shoppingCountInput = document.getElementById('shoppingCount');
+if (shoppingCountInput) shoppingCountInput.addEventListener('input', recomputeBudget);
 
 // --- Sankey (Google Charts) ---
 const sankeyRawLinks = /*[[${sankeyLinks}]]*/ [];

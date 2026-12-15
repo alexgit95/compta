@@ -5,6 +5,8 @@ Application Spring Boot de gestion de budget personnel et d'épargne, avec inter
 ## Fonctionnalités
 
 - **Budget** : saisie du solde courant, projection quotidienne jusqu'en fin de mois avec graphique d'évolution
+  - **Dépenses récurrentes simulables** : une case à cocher par dépense (cochée = déjà débitée) permet de décocher une dépense non encore prélevée ; restant, solde de fin de mois et graphique sont recalculés immédiatement (simulation non enregistrée)
+  - Saisie du nombre de courses restantes ce mois (enregistrée pour le mois en cours)
   - Gestion des courses : configuration du montant des courses et de leur fréquence (nombre de jours entre chaque achat)
   - Affichage du nombre de courses restantes ce mois et du montant restant à dépenser en courses
   - Prévision des dépenses de courses basée sur la date courante et la dernière date d'achat

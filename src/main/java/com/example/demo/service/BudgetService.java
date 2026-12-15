@@ -37,22 +37,19 @@ public class BudgetService {
      * Returns a map of date -> projected balance.
      */
     public Map<LocalDate, BigDecimal> projectBalance(BigDecimal currentBalance) {
-        LocalDate today = LocalDate.now();
+        return projectBalance(currentBalance, LocalDate.now());
+    }
+
+    /** Expenses dated today or earlier are considered already debited from the balance. */
+    public Map<LocalDate, BigDecimal> projectBalance(BigDecimal currentBalance, LocalDate today) {
         LocalDate endOfMonth = today.withDayOfMonth(today.lengthOfMonth());
 
         List<RecurringExpense> remaining = expenseRepository
-                .findByDayOfMonthGreaterThanEqualOrderByDayOfMonth(today.getDayOfMonth());
+                .findByDayOfMonthGreaterThanOrderByDayOfMonth(today.getDayOfMonth());
 
         Map<LocalDate, BigDecimal> projection = new LinkedHashMap<>();
         BigDecimal balance = currentBalance;
-        
-        // Subtract today's expenses from the initial balance
-        BigDecimal todayExpense = remaining.stream()
-                .filter(e -> e.getDayOfMonth() == today.getDayOfMonth())
-                .map(RecurringExpense::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        balance = balance.subtract(todayExpense);
-        
+
         projection.put(today, balance);
 
         for (LocalDate date = today.plusDays(1); !date.isAfter(endOfMonth); date = date.plusDays(1)) {
