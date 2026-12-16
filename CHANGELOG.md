@@ -15,6 +15,7 @@ et ce projet adhère au [Versionnement Sémantique](https://semver.org/lang/fr/)
 
 ### Corrigé
 
+- **Service worker** : l'ouverture de `/` affichait une erreur car la redirection vers `/login` était précachée puis servie depuis le cache. `/` n'est plus précaché, les navigations passent toujours par le réseau et les anciens caches sont purgés (`budget-app-v3`).
 - **Budget – Dépenses du jour** : les dépenses du jour étaient encore déduites de la projection et du solde par défaut alors qu'elles apparaissaient comme déjà comptées. Règle unique `<= aujourd'hui` = déjà comptée (`BudgetService.projectBalance`, solde par défaut du `BudgetController`).
 - Le test de date estimée d'atteinte d'un objectif utilise désormais sa date de référence du 16 avril 2026 au lieu de dépendre de la date du système.
 
