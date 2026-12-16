@@ -7,4 +7,4 @@
 ## 2. Finalisation
 
 - [x] 2.1 Mettre à jour `CHANGELOG.md`
-- [ ] 2.2 Vérifier manuellement : `/` redirige vers `/budget` avec un ancien cache puis après mise à jour du service worker
+- [x] 2.2 Vérifier manuellement : `/` redirige vers `/budget` avec un ancien cache puis après mise à jour du service worker
