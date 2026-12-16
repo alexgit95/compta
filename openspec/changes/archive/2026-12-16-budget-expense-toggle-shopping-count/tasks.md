@@ -23,4 +23,4 @@
 
 - [x] 4.1 Vérifier l'import/export des nouvelles clés et ajouter les tests associés
 - [x] 4.2 Mettre à jour `CHANGELOG.md` et `README.md`
-- [ ] 4.3 Lancer la suite de tests complète
+- [x] 4.3 Lancer la suite de tests complète
