@@ -7,6 +7,25 @@ et ce projet adhère au [Versionnement Sémantique](https://semver.org/lang/fr/)
 
 ## [Non publié]
 
+### Modifié
+
+- **BREAKING – Authentification** : le login applicatif (formulaire, mots de passe, passkeys WebAuthn, remember-me, déconnexion) est supprimé au profit de la vérification du JWT Cloudflare Access (`Cf-Access-Jwt-Assertion` : signature JWKS, `iss`, `aud`, `exp`). Le rôle (ADMIN/EDITOR/VIEWER) est déduit de l'email via la nouvelle table `access_user` ; email inconnu = 403, jeton absent/invalide = 401.
+- **BREAKING – Variables d'environnement** : `CF_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAIL` et `API_PORT` remplacent `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `REMEMBER_ME_KEY` et `WEBAUTHN_*`. En profil `prod`, l'application refuse de démarrer sans `CF_TEAM_DOMAIN` et `CF_ACCESS_AUD`.
+- **API d'export** : `/api/export` (clé `X-API-KEY`) est servie sur un port dédié `API_PORT` (8081 par défaut), étanche avec le port web (`/api/**` refusé sur 8080, seul `/api/export` servi sur 8081).
+- **Profil `local`** : toute l'application est accessible sans Cloudflare avec un utilisateur ADMIN injecté.
+- Administration des utilisateurs par email + rôle (sans mot de passe) ; le dernier ADMIN ne peut pas être supprimé ni rétrogradé ; l'administrateur initial est (re)créé depuis `ADMIN_EMAIL` s'il n'existe aucun ADMIN.
+- L'import/export JSON n'exporte ni n'importe plus les utilisateurs (les anciens exports restent importables, la clé `users` est ignorée).
+- Le Dockerfile expose aussi le port 8081.
+
+### Supprimé
+
+- Tables `app_user`, `user_credentials` et `user_entities` (supprimées au démarrage par `LegacyAuthTablesCleanup`, composant temporaire) ; pages `/login` et `/webauthn/register`, dépendance `spring-security-webauthn`.
+
+### Ajouté (suite)
+
+- Tests `CloudflareAccessFilterTest`, `LocalProfileSecurityTest`, `ProdProfileSecurityTest` et `UserServiceTest` (JWT valide/expiré/mauvaise clé/`aud`/`iss`, étanchéité des ports, rôles par email, nettoyage des tables).
+- README : explication de la récupération de `CF_TEAM_DOMAIN` et `CF_ACCESS_AUD`.
+
 ### Ajouté
 
 - **Budget – Cases à cocher** : chaque dépense récurrente a une case « débitée » (cochée par défaut si son jour est `<=` aujourd'hui). Décocher une dépense la réintègre dans le restant à dépenser, le solde de fin de mois et le graphique, sans rechargement ni stockage (simulation réinitialisée au rechargement, tous profils).

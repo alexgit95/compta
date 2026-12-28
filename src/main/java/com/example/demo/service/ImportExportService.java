@@ -22,7 +22,6 @@ public class ImportExportService {
     private final GoalRepository goalRepository;
     private final CreditRepository creditRepository;
     private final PropertyRepository propertyRepository;
-    private final UserRepository userRepository;
     private final AppSettingRepository appSettingRepository;
     private final ShoppingSettingsRepository shoppingSettingsRepository;
     private final EntityManager entityManager;
@@ -37,7 +36,6 @@ public class ImportExportService {
         dto.setGoals(goalRepository.findAll());
         dto.setCredits(creditRepository.findAll());
         dto.setProperties(propertyRepository.findAll());
-        dto.setUsers(userRepository.findAll());
         dto.setAppSettings(appSettingRepository.findAll());
         dto.setShoppingSettings(shoppingSettingsRepository.findAll());
         return dto;
@@ -55,7 +53,6 @@ public class ImportExportService {
         creditRepository.deleteAllInBatch();
         propertyRepository.deleteAllInBatch();
         categoryRepository.deleteAllInBatch();
-        userRepository.deleteAllInBatch();
         shoppingSettingsRepository.deleteAllInBatch();
         // Flush deletes to DB before inserting to avoid UNIQUE constraint violations
         entityManager.flush();
@@ -131,13 +128,6 @@ public class ImportExportService {
                 }
                 goalRepository.saveAll(dto.getGoals());
             }
-        }
-
-        if (dto.getUsers() != null) {
-            for (User u : dto.getUsers()) {
-                u.setId(null);
-            }
-            userRepository.saveAll(dto.getUsers());
         }
 
         // Import properties

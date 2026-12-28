@@ -41,10 +41,10 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security</artifactId>
 		</dependency>
-		<!-- WebAuthn / Passkeys -->
+		<!-- Validation du JWT Cloudflare Access (NimbusJwtDecoder) -->
 		<dependency>
 			<groupId>org.springframework.security</groupId>
-			<artifactId>spring-security-webauthn</artifactId>
+			<artifactId>spring-security-oauth2-jose</artifactId>
 		</dependency>
 
 		<!-- JPA + Validation -->
