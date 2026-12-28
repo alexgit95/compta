@@ -1,82 +1,87 @@
 package com.example.demo.service;
 
+import com.example.demo.model.AppUser;
 import com.example.demo.model.Role;
-import com.example.demo.model.User;
-import com.example.demo.repository.UserRepository;
+import com.example.demo.repository.AppUserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.*;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.SecureRandom;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
-public class UserService implements UserDetailsService {
+public class UserService {
 
-    private static final String CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$!";
-    private static final int PASSWORD_LENGTH = 16;
+    private final AppUserRepository userRepository;
 
-    private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
-
-    @Override
-    public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
-        return new org.springframework.security.core.userdetails.User(
-                user.getUsername(),
-                user.getPassword(),
-                user.isEnabled(),
-                true, true, true,
-                List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))
-        );
+    public static String normalize(String email) {
+        return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 
-    public List<User> findAll() {
+    public Optional<AppUser> findByEmail(String email) {
+        return userRepository.findByEmail(normalize(email));
+    }
+
+    public List<AppUser> findAll() {
         return userRepository.findAll();
     }
 
-    /**
-     * Creates a new user with a randomly generated password.
-     * Returns the raw (clear-text) password so it can be shown once to the admin.
-     */
     @Transactional
-    public String createUser(String username, Role role) {
-        if (userRepository.existsByUsername(username)) {
-            throw new IllegalArgumentException("Username already exists: " + username);
+    public AppUser createUser(String email, Role role) {
+        String normalized = normalize(email);
+        if (normalized.isEmpty() || !normalized.contains("@")) {
+            throw new IllegalArgumentException("Email invalide : " + email);
         }
-        String rawPassword = generatePassword();
-        User user = new User();
-        user.setUsername(username);
-        user.setPassword(passwordEncoder.encode(rawPassword));
+        if (userRepository.existsByEmail(normalized)) {
+            throw new IllegalArgumentException("Cet email existe déjà : " + normalized);
+        }
+        AppUser user = new AppUser();
+        user.setEmail(normalized);
         user.setRole(role);
-        userRepository.save(user);
-        return rawPassword;
+        return userRepository.save(user);
     }
 
     @Transactional
     public void deleteUser(Long id) {
-        userRepository.deleteById(id);
+        AppUser user = userRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable : " + id));
+        if (user.getRole() == Role.ADMIN) {
+            ensureAnotherAdminExists();
+        }
+        userRepository.delete(user);
     }
 
     @Transactional
     public void updateRole(Long id, Role role) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("User not found: " + id));
+        AppUser user = userRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable : " + id));
+        if (user.getRole() == Role.ADMIN && role != Role.ADMIN) {
+            ensureAnotherAdminExists();
+        }
         user.setRole(role);
         userRepository.save(user);
     }
 
-    private String generatePassword() {
-        SecureRandom random = new SecureRandom();
-        StringBuilder sb = new StringBuilder(PASSWORD_LENGTH);
-        for (int i = 0; i < PASSWORD_LENGTH; i++) {
-            sb.append(CHARS.charAt(random.nextInt(CHARS.length())));
+    /** Crée ou promeut l'email donné en ADMIN s'il n'existe aucun administrateur. */
+    @Transactional
+    public boolean ensureAdmin(String email) {
+        if (userRepository.countByRole(Role.ADMIN) > 0) {
+            return false;
         }
-        return sb.toString();
+        String normalized = normalize(email);
+        AppUser user = userRepository.findByEmail(normalized).orElseGet(AppUser::new);
+        user.setEmail(normalized);
+        user.setRole(Role.ADMIN);
+        userRepository.save(user);
+        return true;
+    }
+
+    private void ensureAnotherAdminExists() {
+        if (userRepository.countByRole(Role.ADMIN) <= 1) {
+            throw new IllegalStateException("Impossible de supprimer ou rétrograder le dernier administrateur.");
+        }
     }
 }

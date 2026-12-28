@@ -45,7 +45,7 @@ COPY --from=extractor /app/extracted/application/           ./
 RUN groupadd --system appgroup && useradd --system --gid appgroup --no-create-home appuser
 USER appuser
 
-EXPOSE 8080
+EXPOSE 8080 8081
 
 ENV APP_TIMEZONE=Europe/Paris
 

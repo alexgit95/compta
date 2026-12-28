@@ -18,25 +18,15 @@
         <a th:href="@{/admin/data}">📦 Import / Export</a>
     </nav>
 
-    <!-- New password reveal alert -->
-    <div th:if="${newPassword}" class="alert alert-success">
-        <strong>Utilisateur "<span th:text="${newUsername}"></span>" créé.</strong>
-        Mot de passe initial (à communiquer une seule fois) :
-        <div class="password-box mt-1">
-            <span th:text="${newPassword}" id="newPwdDisplay"></span>
-            <button class="btn btn-outline btn-sm" onclick="copyPassword()">📋 Copier</button>
-        </div>
-    </div>
-
     <div class="grid-2">
         <!-- Create user form -->
         <div class="card">
-            <div class="card-title">Créer un utilisateur</div>
+            <div class="card-title">Autoriser un utilisateur</div>
             <form th:action="@{/admin/users/create}" method="post">
                 <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
                 <div class="form-group">
-                    <label>Nom d'utilisateur *</label>
-                    <input type="text" name="username" class="form-control" required placeholder="john.doe"/>
+                    <label>Email (identique à celui du compte Cloudflare Access) *</label>
+                    <input type="email" name="email" class="form-control" required placeholder="john.doe@example.com"/>
                 </div>
                 <div class="form-group">
                     <label>Rôle *</label>
@@ -44,10 +34,7 @@
                         <option th:each="r : ${roles}" th:value="${r}" th:text="${r.name()}"></option>
                     </select>
                 </div>
-                <div class="text-muted mb-2" style="font-size:.85rem;">
-                    Un mot de passe aléatoire sera généré et affiché une seule fois.
-                </div>
-                <button type="submit" class="btn btn-primary">Créer</button>
+                <button type="submit" class="btn btn-primary">Ajouter</button>
             </form>
         </div>
 
@@ -58,7 +45,7 @@
                 <table>
                     <thead>
                     <tr>
-                        <th>Utilisateur</th>
+                        <th>Email</th>
                         <th>Rôle</th>
                         <th>Créé le</th>
                         <th>Actions</th>
@@ -66,7 +53,7 @@
                     </thead>
                     <tbody>
                     <tr th:each="usr : ${users}">
-                        <td th:text="${usr.username}"></td>
+                        <td th:text="${usr.email}"></td>
                         <td>
                             <span th:class="${'badge badge-' + usr.role.name().toLowerCase()}"
                                   th:text="${usr.role.name()}"></span>
@@ -101,11 +88,5 @@
 </th:block>
 
 <th:block th:fragment="scripts">
-<script>
-function copyPassword() {
-    const txt = document.getElementById('newPwdDisplay').textContent;
-    navigator.clipboard.writeText(txt).then(() => alert('Mot de passe copié !'));
-}
-</script>
 </th:block>
 </html>

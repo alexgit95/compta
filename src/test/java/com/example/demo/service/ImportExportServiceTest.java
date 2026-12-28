@@ -39,7 +39,7 @@ class ImportExportServiceTest {
     private SavingsEntryRepository savingsEntryRepository;
 
     @Autowired
-    private UserRepository userRepository;
+    private AppUserRepository userRepository;
 
     @Autowired
     private GoalRepository goalRepository;
@@ -61,7 +61,7 @@ class ImportExportServiceTest {
 
     private ImportExportService makeService() {
         return new ImportExportService(categoryRepository, expenseRepository, savingsAccountTypeRepository,
-                savingsAccountRepository, savingsEntryRepository, goalRepository, creditRepository, propertyRepository, userRepository, appSettingRepository, shoppingSettingsRepository, entityManager);
+                savingsAccountRepository, savingsEntryRepository, goalRepository, creditRepository, propertyRepository, appSettingRepository, shoppingSettingsRepository, entityManager);
     }
 
     @Test
@@ -102,12 +102,6 @@ class ImportExportServiceTest {
         entry.setEntryDate(LocalDate.now());
         savingsEntryRepository.save(entry);
 
-        User u = new User();
-        u.setUsername("alice");
-        u.setPassword("pw");
-        u.setRole(Role.VIEWER);
-        userRepository.save(u);
-
         Credit credit = new Credit();
         credit.setLabel("Prêt immobilier");
         credit.setType("Immobilier");
@@ -130,7 +124,6 @@ class ImportExportServiceTest {
         assertEquals(1, dto.getSavingsAccounts().size());
         assertEquals(1, dto.getSavingsEntries().size());
         assertEquals(1, dto.getCredits().size());
-        assertEquals(1, dto.getUsers().size());
         assertEquals("Livret", dto.getSavingsAccountTypes().get(0).getName());
         assertEquals("Livret", dto.getSavingsAccounts().get(0).getAccountType().getName());
         assertEquals("Prêt immobilier", dto.getCredits().get(0).getLabel());
@@ -184,11 +177,6 @@ class ImportExportServiceTest {
         credit.setRemainingAmount(BigDecimal.valueOf(10000));
         credit.setRemainingAmountDate(LocalDate.now());
 
-        User u = new User();
-        u.setUsername("bob");
-        u.setPassword("pw");
-        u.setRole(Role.VIEWER);
-
         ExportDto dto = new ExportDto();
         dto.setCategories(List.of(c));
         dto.setRecurringExpenses(List.of(e));
@@ -196,7 +184,6 @@ class ImportExportServiceTest {
         dto.setSavingsAccounts(List.of(a));
         dto.setSavingsEntries(List.of(se));
         dto.setCredits(List.of(credit));
-        dto.setUsers(List.of(u));
 
         ImportExportService svc = makeService();
         svc.importData(dto);
@@ -208,7 +195,6 @@ class ImportExportServiceTest {
         assertEquals(1, savingsAccountRepository.count());
         assertEquals(1, savingsEntryRepository.count());
         assertEquals(1, creditRepository.count());
-        assertEquals(1, userRepository.count());
 
         RecurringExpense saved = expenseRepository.findAll().get(0);
         assertNotNull(saved.getCategory());
@@ -520,5 +506,22 @@ class ImportExportServiceTest {
         svc.importData(exported);
 
         assertEquals(4, settings.getShoppingCount(java.time.YearMonth.of(2026, 12)).orElseThrow());
+    }
+
+    @Test
+    void importIgnoresLegacyUsersAndKeepsAccessUsers() throws Exception {
+        userRepository.deleteAll();
+        AppUser keep = new AppUser();
+        keep.setEmail("keep@example.com");
+        keep.setRole(Role.ADMIN);
+        userRepository.save(keep);
+
+        String legacyJson = "{\"categories\":[],\"users\":[{\"username\":\"old\",\"password\":\"x\",\"role\":\"ADMIN\"}]}";
+        ExportDto dto = new tools.jackson.databind.ObjectMapper().readValue(legacyJson, ExportDto.class);
+
+        makeService().importData(dto);
+
+        assertEquals(1, userRepository.count());
+        assertTrue(userRepository.existsByEmail("keep@example.com"));
     }
 }

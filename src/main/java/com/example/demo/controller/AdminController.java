@@ -67,27 +67,37 @@ public class AdminController {
     }
 
     @PostMapping("/users/create")
-    public String createUser(@RequestParam String username,
+    public String createUser(@RequestParam String email,
                              @RequestParam Role role,
                              RedirectAttributes ra) {
-        String rawPassword = userService.createUser(username, role);
-        ra.addFlashAttribute("newPassword", rawPassword);
-        ra.addFlashAttribute("newUsername", username);
-        ra.addFlashAttribute("success", "Utilisateur créé.");
+        try {
+            userService.createUser(email, role);
+            ra.addFlashAttribute("success", "Utilisateur ajouté.");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
         return "redirect:/admin/users";
     }
 
     @PostMapping("/users/{id}/delete")
     public String deleteUser(@PathVariable Long id, RedirectAttributes ra) {
-        userService.deleteUser(id);
-        ra.addFlashAttribute("success", "Utilisateur supprimé.");
+        try {
+            userService.deleteUser(id);
+            ra.addFlashAttribute("success", "Utilisateur supprimé.");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
         return "redirect:/admin/users";
     }
 
     @PostMapping("/users/{id}/role")
     public String updateRole(@PathVariable Long id, @RequestParam Role role, RedirectAttributes ra) {
-        userService.updateRole(id, role);
-        ra.addFlashAttribute("success", "Rôle mis à jour.");
+        try {
+            userService.updateRole(id, role);
+            ra.addFlashAttribute("success", "Rôle mis à jour.");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
         return "redirect:/admin/users";
     }
 

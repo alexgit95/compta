@@ -6,11 +6,10 @@ L'affichage peut se faire via un graphique avec une courbe montrant l'évolution
 Un second onglet serait l administration lui même divisie en sous partie. Une partie gestion des catégories de dépenses, qui me permet de créer modifier et supprimer des catégories de dépenses ainsi que leur affecter une icône
 Une partie dépenses récurrente qui me permet de rentrer les dépenses qui ont lieux au cour d un mois ( montant ,categorie, libellé date dans le mois ou a lieu la dépense), c'est sur cette partie que l'onglet budget doit s'appuyer pour voir les dépenses à venir
 Une partie utilisateur qui permet de gérer les utilisateurs (création suppression droits)
-Un utilisateur a 3droits possible, administrateur, éditeur, viewer, cette partie , quand je créer un nouveau user un mot de passe doit m être afficher et ce sera son mot de passe.
+Un utilisateur a 3droits possible, administrateur, éditeur, viewer, ils sont identifiés par leur email (celui du jeton Cloudflare Access), sans mot de passe.
 Une partie import export me permettant de sauvegarder tout le contenu de ma base de données dans un fichier json et la partie import mr permet de tout effacer et dimporter tout le contenu du json.
 
-Tout l'application doit être protéger par un login mot de passe des utilisateurs avec une fonction remember me de 12 mois.
-Si possible l'application doit aussi implémenter le passkey pour l'authentification.
+Tout l'application est protégée par Cloudflare Access : l'application vérifie le jeton Cloudflare (en profil local, aucune authentification).
 
 Pour finir un endpoint d'export doit être accessible via api key pour récupérer tout l'export (comme via lihm) dans un fichier json
 Cette api key doit être générale via lihm d'administration en lui donnant un nom et une durée. Je dois ensuite pouvoir voir toutes les api key déclaré, leur date d'expiration et leur date de dernière utilisation
